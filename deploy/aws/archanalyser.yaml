@@ -1,0 +1,386 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ArchAnalyser on ECS Fargate: one task behind an HTTPS Application Load Balancer, data on encrypted EFS
+  (SQLite in DELETE journal mode, single writer), logs in CloudWatch. The task role may only assume the
+  read-only roles matching ScanRoleArnPattern, and optionally call Amazon Bedrock for the assistant.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Application }
+        Parameters: [ImageUri, PublicUrl, CertificateArn, TaskCpu, TaskMemory, SecretKeyArn]
+      - Label: { default: Network }
+        Parameters: [VpcId, LoadBalancerScheme, LoadBalancerSubnetIds, AllowedCidr, PrivateSubnetIds]
+      - Label: { default: AWS access }
+        Parameters: [ScanRoleArnPattern, AllowServerIdentity, AllowBedrock, LogRetentionDays]
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: Image built from the Dockerfile, for example 123456789012.dkr.ecr.eu-central-1.amazonaws.com/archanalyser:1.0.0
+  PublicUrl:
+    Type: String
+    AllowedPattern: "^https://[^/]+$"
+    Description: Address of the application (used in links and e-mails), for example https://archanalyser.example.com
+  CertificateArn:
+    Type: String
+    AllowedPattern: "^arn:aws[a-z-]*:acm:[a-z0-9-]+:[0-9]{12}:certificate/.+$"
+    Description: ACM certificate of the PublicUrl host name, in this region
+  TaskCpu:
+    Type: Number
+    Default: 1024
+    AllowedValues: [512, 1024, 2048, 4096]
+    Description: CPU units of the task (large accounts scan faster with more)
+  TaskMemory:
+    Type: Number
+    Default: 2048
+    AllowedValues: [1024, 2048, 4096, 8192]
+    Description: Memory of the task in MiB (must suit TaskCpu)
+  SecretKeyArn:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional Secrets Manager secret holding the master key (openssl rand -base64 32). Empty: the key is
+      created on the file system at first start and backed up with the data.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  LoadBalancerScheme:
+    Type: String
+    Default: internal
+    AllowedValues: [internal, internet-facing]
+  LoadBalancerSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Subnets of the load balancer in two zones or more (public subnets for internet-facing)
+  AllowedCidr:
+    Type: String
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
+    Description: Network allowed to reach the load balancer, for example the corporate range
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: >-
+      Exactly two private subnets, in two zones, for the task and the file system. They need a route to the
+      AWS APIs (NAT gateway or VPC endpoints for ECR, CloudWatch Logs, STS and the scanned services).
+  ScanRoleArnPattern:
+    Type: String
+    Default: "arn:aws:iam::*:role/ArchAnalyserReadOnly"
+    Description: Roles the server may assume to scan accounts (the role template of the interface creates ArchAnalyserReadOnly)
+  AllowServerIdentity:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Give the task role SecurityAudit and ViewOnlyAccess, so that connections may scan this account with it
+  AllowBedrock:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Allow the task role to call Amazon Bedrock models (assistant with IAM authentication)
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [30, 60, 90, 180, 365, 731]
+
+Conditions:
+  HasSecretKey: !Not [!Equals [!Ref SecretKeyArn, ""]]
+  ServerIdentity: !Equals [!Ref AllowServerIdentity, "true"]
+  Bedrock: !Equals [!Ref AllowBedrock, "true"]
+
+Resources:
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /ecs/${AWS::StackName}
+      RetentionInDays: !Ref LogRetentionDays
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Ref AWS::StackName
+
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ArchAnalyser load balancer
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref AllowedCidr, Description: HTTPS }
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AllowedCidr, Description: Redirect to HTTPS }
+      # no default rule: the only way out is to the task (LoadBalancerEgress)
+      SecurityGroupEgress:
+        - { IpProtocol: icmp, FromPort: -1, ToPort: -1, CidrIp: 127.0.0.1/32, Description: None }
+
+  LoadBalancerEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref LoadBalancerSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8080
+      ToPort: 8080
+      DestinationSecurityGroupId: !Ref TaskSecurityGroup
+      Description: To the task
+
+  TaskSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ArchAnalyser task
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref LoadBalancerSecurityGroup, Description: From the load balancer }
+
+  FileSystemSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ArchAnalyser data
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 2049, ToPort: 2049, SourceSecurityGroupId: !Ref TaskSecurityGroup, Description: NFS from the task }
+
+  FileSystem:
+    Type: AWS::EFS::FileSystem
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Encrypted: true
+      PerformanceMode: generalPurpose
+      ThroughputMode: elastic
+      BackupPolicy:
+        Status: ENABLED
+      FileSystemPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: { AWS: "*" }
+            Action: "*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+      FileSystemTags:
+        - { Key: Name, Value: !Sub "${AWS::StackName}-data" }
+
+  MountTargetA:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Select [0, !Ref PrivateSubnetIds]
+      SecurityGroups: [!Ref FileSystemSecurityGroup]
+
+  MountTargetB:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Select [1, !Ref PrivateSubnetIds]
+      SecurityGroups: [!Ref FileSystemSecurityGroup]
+
+  AccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref FileSystem
+      PosixUser: { Uid: "65532", Gid: "65532" }
+      RootDirectory:
+        Path: /archanalyser
+        CreationInfo: { OwnerUid: "65532", OwnerGid: "65532", Permissions: "0750" }
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              ArnLike: { "aws:SourceArn": !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*" }
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies: !If
+        - HasSecretKey
+        - - PolicyName: master-key
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref SecretKeyArn
+        - !Ref AWS::NoValue
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              ArnLike: { "aws:SourceArn": !Sub "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*" }
+      ManagedPolicyArns: !If
+        - ServerIdentity
+        - - !Sub arn:${AWS::Partition}:iam::aws:policy/SecurityAudit
+          - !Sub arn:${AWS::Partition}:iam::aws:policy/job-function/ViewOnlyAccess
+        - !Ref AWS::NoValue
+      Policies:
+        - PolicyName: archanalyser
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AssumeReadOnlyRoles
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Ref ScanRoleArnPattern
+              - Sid: Data
+                Effect: Allow
+                Action: [elasticfilesystem:ClientMount, elasticfilesystem:ClientWrite]
+                Resource: !GetAtt FileSystem.Arn
+                Condition:
+                  StringEquals: { "elasticfilesystem:AccessPointArn": !GetAtt AccessPoint.Arn }
+        - !If
+          - Bedrock
+          - PolicyName: bedrock
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                  Resource:
+                    - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/*
+                    - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*
+          - !Ref AWS::NoValue
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Ref AWS::StackName
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: !Ref TaskCpu
+      Memory: !Ref TaskMemory
+      RuntimePlatform: { OperatingSystemFamily: LINUX, CpuArchitecture: X86_64 }
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      Volumes:
+        - Name: data
+          EFSVolumeConfiguration:
+            FilesystemId: !Ref FileSystem
+            TransitEncryption: ENABLED
+            AuthorizationConfig: { AccessPointId: !Ref AccessPoint, IAM: ENABLED }
+        - Name: tmp
+      ContainerDefinitions:
+        - Name: archanalyser
+          Image: !Ref ImageUri
+          Essential: true
+          User: "65532:65532"
+          ReadonlyRootFilesystem: true
+          LinuxParameters:
+            InitProcessEnabled: true
+            Capabilities: { Drop: [ALL] }
+          PortMappings:
+            - { ContainerPort: 8080, Protocol: tcp }
+          Environment:
+            - { Name: ARCHANALYSER_ADDR, Value: ":8080" }
+            - { Name: ARCHANALYSER_DATA, Value: /data }
+            - { Name: ARCHANALYSER_PUBLIC_URL, Value: !Ref PublicUrl }
+            - { Name: ARCHANALYSER_SQLITE_JOURNAL, Value: DELETE }
+            - { Name: ARCHANALYSER_TRUSTED_PROXIES, Value: "1" }
+            - { Name: ARCHANALYSER_ALLOW_SERVER_IDENTITY, Value: !Ref AllowServerIdentity }
+          Secrets: !If
+            - HasSecretKey
+            - - { Name: ARCHANALYSER_SECRET_KEY, ValueFrom: !Ref SecretKeyArn }
+            - !Ref AWS::NoValue
+          MountPoints:
+            - { SourceVolume: data, ContainerPath: /data }
+            - { SourceVolume: tmp, ContainerPath: /tmp }
+          StopTimeout: 30
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: archanalyser
+
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      Scheme: !Ref LoadBalancerScheme
+      Subnets: !Ref LoadBalancerSubnetIds
+      SecurityGroups: [!Ref LoadBalancerSecurityGroup]
+      LoadBalancerAttributes:
+        # assistant answers can take a few minutes
+        - { Key: idle_timeout.timeout_seconds, Value: "300" }
+        - { Key: routing.http.drop_invalid_header_fields.enabled, Value: "true" }
+
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref VpcId
+      TargetType: ip
+      Protocol: HTTP
+      Port: 8080
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: "200" }
+      TargetGroupAttributes:
+        - { Key: deregistration_delay.timeout_seconds, Value: "30" }
+
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: HTTPS
+      Port: 443
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates: [{ CertificateArn: !Ref CertificateArn }]
+      DefaultActions:
+        - { Type: forward, TargetGroupArn: !Ref TargetGroup }
+
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig: { Protocol: HTTPS, Port: "443", StatusCode: HTTP_301 }
+
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: [HttpsListener, MountTargetA, MountTargetB]
+    Properties:
+      ServiceName: archanalyser
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskDefinition
+      LaunchType: FARGATE
+      DesiredCount: 1
+      # SQLite has a single writer: a deployment stops the running task before starting the new one
+      DeploymentConfiguration:
+        MaximumPercent: 100
+        MinimumHealthyPercent: 0
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      HealthCheckGracePeriodSeconds: 120
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Ref PrivateSubnetIds
+          SecurityGroups: [!Ref TaskSecurityGroup]
+      LoadBalancers:
+        - { ContainerName: archanalyser, ContainerPort: 8080, TargetGroupArn: !Ref TargetGroup }
+      PropagateTags: SERVICE
+
+Outputs:
+  Url:
+    Value: !Ref PublicUrl
+    Description: Point this host name (DNS CNAME or alias) to LoadBalancerDnsName
+  LoadBalancerDnsName:
+    Value: !GetAtt LoadBalancer.DNSName
+  TaskRoleArn:
+    Value: !GetAtt TaskRole.Arn
+    Description: Identity of the server, to trust in the read-only roles of the scanned accounts
+  FileSystemId:
+    Value: !Ref FileSystem
+    Description: Data (database, scans, master key unless SecretKeyArn); kept when the stack is deleted
+  LogGroupName:
+    Value: !Ref LogGroup

@@ -1,0 +1,61 @@
+# Weekly scan of an AWS account with GitHub Actions; the reports are kept as a workflow artifact.
+# Copy this file to .github/workflows/ of a private repository.
+#
+# Requirements:
+# - in the scanned account, the IAM OIDC identity provider of GitHub (token.actions.githubusercontent.com) and a
+#   read-only role (`archanalyser permissions --format cloudformation`) whose trust policy accepts this
+#   repository, for example sub = repo:<owner>/<repository>:ref:refs/heads/main;
+# - repository variables SCAN_ROLE_ARN (that role) and ARCHANALYSER_REPOSITORY (owner/name of the ArchAnalyser
+#   sources, for example drslid/archanalyser), and a secret ARCHANALYSER_TOKEN able to read it when it is private.
+#
+# The reports hold account numbers, IP addresses and network rules: keep the repository private.
+
+name: Architecture scan
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.ARCHANALYSER_REPOSITORY }}
+          ref: v1.0.0
+          token: ${{ secrets.ARCHANALYSER_TOKEN || github.token }}
+          path: archanalyser
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: archanalyser/go.mod
+          cache-dependency-path: archanalyser/go.sum
+
+      - name: Build
+        working-directory: archanalyser
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/archanalyser" ./cmd/archanalyser
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.SCAN_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      - name: Scan
+        env:
+          TITLE: ${{ github.repository }}
+        run: '"$RUNNER_TEMP/archanalyser" scan --regions eu-central-1 --formats json,html,xlsx,md,doc --title "$TITLE" --out report'
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: archanalyser-report
+          path: report/
+          retention-days: 30

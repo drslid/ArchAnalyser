@@ -1,0 +1,32 @@
+# Build output
+/archanalyser
+/dist/
+/web/dist/*
+!/web/dist/.gitkeep
+
+# Scan results contain account numbers, IPs and network rules: never commit them
+/archanalyser-report/
+*.scan.json
+
+# Server data: database, encrypted secrets, master key and scan results
+/data/
+
+node_modules/
+/site/
+.env
+.DS_Store
+.renderlint/
+
+# Local design and agent tooling: not needed to build or run the solution
+/PRODUCT.md
+/DESIGN.md
+/.impeccable/
+/.claude/
+/AGENTS.md
+/CLAUDE.md
+/.github/skills/
+/.github/hooks/
+/web/.claude/
+/web/AGENTS.md
+/web/CLAUDE.md
+/web/renderlint.config.json

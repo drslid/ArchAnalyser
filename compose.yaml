@@ -1,0 +1,35 @@
+# ArchAnalyser on one machine: docker compose up -d, then get the setup code with
+#   docker compose exec archanalyser archanalyser admin setup-code
+# The port is bound to this machine only: put a TLS reverse proxy in front for other users
+# (and set ARCHANALYSER_TRUSTED_PROXIES to 1).
+services:
+  archanalyser:
+    build:
+      context: .
+      args:
+        VERSION: ${ARCHANALYSER_VERSION:-dev}
+    image: archanalyser:${ARCHANALYSER_VERSION:-dev}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ARCHANALYSER_PUBLIC_URL: ${ARCHANALYSER_PUBLIC_URL:-http://localhost:8080}
+      ARCHANALYSER_TRUSTED_PROXIES: ${ARCHANALYSER_TRUSTED_PROXIES:-0}
+      # Master key of the stored secrets (openssl rand -base64 32). Without it, /data/secret.key is created:
+      # back it up with the volume.
+      ARCHANALYSER_SECRET_KEY: ${ARCHANALYSER_SECRET_KEY:-}
+      # AWS identity that assumes the read-only roles of "role" connections, for example a profile:
+      # AWS_PROFILE: archanalyser
+    volumes:
+      - archanalyser-data:/data
+      # - ~/.aws:/home/nonroot/.aws:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  archanalyser-data:

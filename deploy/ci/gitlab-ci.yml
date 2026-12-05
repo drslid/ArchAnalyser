@@ -1,0 +1,40 @@
+# Scheduled scan of an AWS account in GitLab CI; the reports are kept as job artifacts.
+# Copy this job into the .gitlab-ci.yml of a private project, then add a pipeline schedule.
+#
+# Requirements:
+# - in the scanned account, an IAM OIDC identity provider for this GitLab (audience sts.amazonaws.com) and a
+#   read-only role (`archanalyser permissions --format cloudformation`) whose trust policy accepts the web
+#   identity of this project, for example sub = project_path:<group>/<project>:ref_type:branch:ref:main;
+# - a CI/CD variable SCAN_ROLE_ARN with the ARN of that role;
+# - this project allowed to read the ArchAnalyser repository with its job token (ArchAnalyser project,
+#   Settings > CI/CD > Job token permissions), and ARCHANALYSER_REPO set to its path.
+#
+# The reports hold account numbers, IP addresses and network rules: keep the project private.
+
+archanalyser-scan:
+  image: golang:1.27-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+  variables:
+    ARCHANALYSER_REF: v1.0.0
+    ARCHANALYSER_REPO: your-group/archanalyser
+    SCAN_REGIONS: eu-central-1
+    AWS_REGION: eu-central-1
+  id_tokens:
+    AWS_ID_TOKEN:
+      aud: sts.amazonaws.com
+  script:
+    - apk add --no-cache git
+    - git clone --quiet --depth 1 --branch "$ARCHANALYSER_REF" "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${ARCHANALYSER_REPO}.git" /tmp/archanalyser
+    - (cd /tmp/archanalyser && CGO_ENABLED=0 go build -o /usr/local/bin/archanalyser ./cmd/archanalyser)
+    # the AWS SDK assumes AWS_ROLE_ARN with the GitLab token: no stored AWS key
+    - printf '%s' "$AWS_ID_TOKEN" > /tmp/web-identity-token
+    - export AWS_ROLE_ARN="$SCAN_ROLE_ARN" AWS_WEB_IDENTITY_TOKEN_FILE=/tmp/web-identity-token
+    - archanalyser scan --regions "$SCAN_REGIONS" --formats json,html,xlsx,md,doc --title "$CI_PROJECT_NAME" --out report
+  artifacts:
+    name: archanalyser-$CI_PIPELINE_ID
+    paths:
+      - report/
+    expire_in: 30 days
+    when: always

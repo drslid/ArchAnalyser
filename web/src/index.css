@@ -1,0 +1,532 @@
+@import "tailwindcss";
+@import "@fontsource-variable/google-sans-flex/wght.css";
+@import "@fontsource-variable/google-sans-code/wght.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Clean, Google-like: white ground, light grey fields, Google blue for every action and selection, and the
+   other Google colours only for meaning: red is failed, yellow is partial, green is healthy. */
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-1: #f8f9fa;
+  --surface-2: #f1f3f4;
+  --surface-3: #e8eaed;
+  --on-surface: #202124;
+  --on-surface-variant: #5f6368;
+  --outline: #80868b;
+  --outline-variant: #dadce0;
+  --primary: #1967d2;
+  --on-primary: #ffffff;
+  --primary-container: #e8f0fe;
+  --on-primary-container: #174ea6;
+  --secondary-container: #e8f0fe;
+  --on-secondary-container: #174ea6;
+  --error: #d93025;
+  --error-container: #fce8e6;
+  --on-error-container: #a50e0e;
+  --success: #188038;
+  --success-container: #e6f4ea;
+  --on-success-container: #0d652d;
+  --warning: #b06000;
+  --warning-container: #fef7e0;
+  --on-warning-container: #7a4100;
+  --rail: #ffffff;
+  --on-rail: #202124;
+  --on-rail-muted: #5f6368;
+  --action: #1967d2;
+  --on-action: #ffffff;
+  --amber: #fbbc04;
+  --favorite: #e37400;
+  --marker-mapping: #4285f4;
+  --marker-resources: #34a853;
+  --marker-supervision: #fbbc04;
+  --marker-admin: #ea4335;
+  --scrim: rgb(32 33 36 / 0.45);
+  --shadow: 0 1px 2px rgb(60 64 67 / 0.3), 0 1px 3px 1px rgb(60 64 67 / 0.15);
+  --shadow-lg: 0 1px 3px rgb(60 64 67 / 0.3), 0 4px 8px 3px rgb(60 64 67 / 0.15);
+  --edge-traffic: #1967d2;
+  --edge-network: #e37400;
+  --edge-access: #9334e6;
+  --edge-event: #d01884;
+  --edge-config: #80868b;
+  --edge-structure: #a8adb3;
+  --cat-edge: #8c4fff;
+  --cat-compute: #ed7100;
+  --cat-data: #c925d1;
+  --cat-messaging: #e7157b;
+  --cat-network: #8c4fff;
+  --cat-identity: #dd344c;
+  --cat-security: #dd344c;
+  --cat-observability: #e7157b;
+  --cat-dns: #8c4fff;
+  --cat-external: #5f6368;
+  --cat-other: #5f6368;
+  --group-region: #007c7d;
+  --group-vpc: #7a3fe0;
+  --group-subnet-public: #5b7a0c;
+  --group-account: #c2185b;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #202124;
+  --surface: #292a2d;
+  --surface-1: #303134;
+  --surface-2: #3c4043;
+  --surface-3: #4a4e51;
+  --on-surface: #e8eaed;
+  --on-surface-variant: #bdc1c6;
+  --outline: #9aa0a6;
+  --outline-variant: #3c4043;
+  --primary: #8ab4f8;
+  --on-primary: #202124;
+  --primary-container: #394457;
+  --on-primary-container: #d2e3fc;
+  --secondary-container: #394457;
+  --on-secondary-container: #d2e3fc;
+  --error: #f28b82;
+  --error-container: #5c2b29;
+  --on-error-container: #fad2cf;
+  --success: #81c995;
+  --success-container: #1e3a29;
+  --on-success-container: #ceead6;
+  --warning: #fdd663;
+  --warning-container: #4a3b0a;
+  --on-warning-container: #feefc3;
+  --rail: #202124;
+  --on-rail: #e8eaed;
+  --on-rail-muted: #9aa0a6;
+  --action: #8ab4f8;
+  --on-action: #202124;
+  --favorite: #fdd663;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 1px 3px 1px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 1px 3px rgb(0 0 0 / 0.5), 0 4px 8px 3px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Google Sans Flex Variable", "Google Sans", Roboto, "Segoe UI", system-ui, -apple-system, "Noto Sans Arabic", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Google Sans Code Variable", "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-fg: var(--on-surface);
+  --color-muted: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-line: var(--outline-variant);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-c: var(--primary-container);
+  --color-on-primary-c: var(--on-primary-container);
+  --color-secondary-c: var(--secondary-container);
+  --color-on-secondary-c: var(--on-secondary-container);
+  --color-error: var(--error);
+  --color-error-c: var(--error-container);
+  --color-on-error-c: var(--on-error-container);
+  --color-success: var(--success);
+  --color-success-c: var(--success-container);
+  --color-on-success-c: var(--on-success-container);
+  --color-warning: var(--warning);
+  --color-warning-c: var(--warning-container);
+  --color-on-warning-c: var(--on-warning-container);
+  --color-rail: var(--rail);
+  --color-on-rail: var(--on-rail);
+  --color-on-rail-muted: var(--on-rail-muted);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-amber: var(--amber);
+  --color-favorite: var(--favorite);
+  --color-marker-mapping: var(--marker-mapping);
+  --color-marker-resources: var(--marker-resources);
+  --color-marker-supervision: var(--marker-supervision);
+  --color-marker-admin: var(--marker-admin);
+  --shadow-e1: var(--shadow);
+  --shadow-e2: var(--shadow-lg);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  /* the sticky app bar must not hide a control that takes keyboard focus */
+  html {
+    scroll-padding-top: 5rem;
+  }
+  ::placeholder {
+    color: var(--on-surface-variant);
+    opacity: 1;
+  }
+  ::selection {
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+  html {
+    caret-color: var(--primary);
+    scrollbar-color: var(--outline) transparent;
+    accent-color: var(--primary);
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  /* digits line up in every table */
+  table,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* one chevron for every native select, set away from the edge (outside the layers: it wins over the utilities) */
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  padding-inline-end: 2rem;
+}
+[dir="rtl"] select:not([multiple]) {
+  background-position: left 0.5rem center;
+}
+.dark select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23bdc1c6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Network path drawn as a line with its stops: solid while the connection can go on, dashed red after a block */
+.aa-route > li {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding-bottom: 14px;
+  font-size: 12px;
+  --stop: var(--success);
+}
+.aa-route > li.is-partial {
+  --stop: var(--warning);
+}
+.aa-route > li.is-blocked {
+  --stop: var(--error);
+}
+.aa-route > li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 9px;
+  top: 20px;
+  bottom: 0;
+  width: 2px;
+  background: var(--stop);
+}
+.aa-route > li.is-blocked::before {
+  background: repeating-linear-gradient(to bottom, var(--error) 0 4px, transparent 4px 8px);
+}
+.aa-route > li.is-unreached {
+  --stop: var(--outline);
+  color: var(--on-surface-variant);
+}
+.aa-route > li.is-unreached::before {
+  background: repeating-linear-gradient(to bottom, var(--outline) 0 4px, transparent 4px 8px);
+}
+.aa-route > li:last-child::before {
+  display: none;
+}
+.aa-route .aa-stop {
+  position: relative;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--stop);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--stop);
+}
+
+/* Diagram focus: the hovered block grows a little and the others step back */
+.react-flow__node-resource {
+  transition:
+    opacity 160ms cubic-bezier(0.2, 0, 0, 1),
+    scale 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.react-flow__nodes:has(> .react-flow__node-resource:hover) > .react-flow__node-resource:not(:hover) {
+  opacity: 0.45;
+}
+.react-flow__node-resource:hover {
+  scale: 1.04;
+  z-index: 10 !important;
+}
+
+/* Far zoom: zone names (account, VPC, subnet tier) keep a readable size on screen and block texts step aside */
+[data-far] .aa-group-handle {
+  --s: min(10, calc(1 / var(--zoom, 1)));
+  max-width: calc(100% / var(--s));
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+}
+[data-far] .aa-group-handle > .font-mono {
+  display: none;
+}
+[data-far] .react-flow__background {
+  opacity: 0;
+}
+[data-far] .react-flow__node-resource span,
+[data-far] .react-flow__node-resource .truncate {
+  visibility: hidden;
+}
+[data-far] .react-flow__node-resource {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes aa-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes aa-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.aa-enter {
+  animation: aa-fade-in 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.aa-indeterminate {
+  animation: aa-progress 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Explorer diagram */
+.dark {
+  --edge-traffic: #8ab4f8;
+  --edge-network: #fcad70;
+  --edge-access: #d7aefb;
+  --edge-event: #ff8bcb;
+  --edge-config: #9aa0a6;
+  --edge-structure: #6f7378;
+  --cat-external: #9aa0a6;
+  --cat-other: #9aa0a6;
+  --cat-edge: #b79cff;
+  --cat-network: #b79cff;
+  --cat-dns: #b79cff;
+  --cat-data: #e58cf0;
+  --cat-messaging: #ff7ab8;
+  --cat-observability: #ff7ab8;
+  --cat-identity: #ff8a98;
+  --cat-security: #ff8a98;
+  --group-region: #4fd1d3;
+  --group-vpc: #b79cff;
+  --group-subnet-public: #b6d65a;
+  --group-account: #ff7ab8;
+}
+
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-background-pattern-color: color-mix(in srgb, var(--outline-variant) 55%, transparent);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: rgb(127 127 127 / 0.18);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--on-surface-variant);
+  --xy-controls-button-color-hover: var(--on-surface);
+  --xy-controls-button-border-color: var(--outline-variant);
+  --xy-controls-box-shadow: var(--shadow);
+  --xy-attribution-background-color: transparent;
+  --xy-resize-background-color: #c9a400;
+}
+
+.react-flow__attribution {
+  background: transparent !important;
+}
+.react-flow__attribution a {
+  color: var(--on-surface-variant) !important;
+  font-size: 12px !important;
+}
+
+.react-flow__controls {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.react-flow__controls-button svg.lucide {
+  fill: none;
+  max-width: 16px;
+  max-height: 16px;
+}
+
+.react-flow__minimap {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+@keyframes aa-dash {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.aa-flow {
+  stroke-dasharray: 10 10;
+  animation: aa-dash 0.9s linear infinite;
+}
+
+.aa-moving .aa-flow {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aa-flow {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
+/* Markdown answers and release notes */
+.aa-md {
+  max-width: 80ch;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.aa-md > :first-child {
+  margin-top: 0;
+}
+.aa-md > :last-child {
+  margin-bottom: 0;
+}
+.aa-md p,
+.aa-md ul,
+.aa-md ol,
+.aa-md blockquote,
+.aa-md figure,
+.aa-md .aa-md-table {
+  margin: 0.6em 0;
+}
+.aa-md h3,
+.aa-md h4,
+.aa-md h5,
+.aa-md h6 {
+  margin: 1.1em 0 0.4em;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.aa-md h3 {
+  font-size: 1.1rem;
+}
+.aa-md h4 {
+  font-size: 1rem;
+}
+.aa-md h5,
+.aa-md h6 {
+  font-size: 0.875rem;
+}
+.aa-md ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.aa-md ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+.aa-md li + li {
+  margin-top: 0.2em;
+}
+.aa-md a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.aa-md strong {
+  font-weight: 500;
+}
+.aa-md code {
+  border-radius: 4px;
+  background: var(--surface-2);
+  padding: 0.05em 0.3em;
+  font-family: var(--font-mono);
+  font-size: max(12px, 0.85em);
+}
+.aa-md figure figcaption {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--on-surface-variant);
+  margin-bottom: 0.2em;
+}
+.aa-md pre {
+  max-height: 24rem;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--surface-1);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.aa-md pre code {
+  background: none;
+  padding: 0;
+}
+.aa-md blockquote {
+  border-inline-start: 3px solid var(--outline-variant);
+  padding-inline-start: 0.75rem;
+  color: var(--on-surface-variant);
+}
+.aa-md hr {
+  margin: 1em 0;
+  border-color: var(--outline-variant);
+}
+.aa-md-table {
+  overflow-x: auto;
+}
+.aa-md table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.aa-md th,
+.aa-md td {
+  border: 1px solid var(--outline-variant);
+  padding: 0.3em 0.55em;
+  text-align: start;
+  vertical-align: top;
+}
+.aa-md th {
+  background: var(--surface-1);
+  font-weight: 500;
+}

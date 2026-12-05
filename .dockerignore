@@ -1,0 +1,11 @@
+.git
+.dev
+.vscode
+data
+archanalyser
+archanalyser-report
+*.scan.json
+web/node_modules
+web/dist
+PLAN.md
+DRAFT.txt

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchAnalyser · {{.L.title}}</title>
+<style>
+:root{--ink:#1f1f1f;--text:#444746;--muted:#5e6368;--primary:#0b57d0;--surface:#f8fafd;--tile:#f0f4f9;--rule:#e1e3e1;
+--high:#c5221f;--high-soft:#fce8e6;--medium:#b06000;--medium-soft:#fef7e0;--low:#1967d2;--low-soft:#e8f0fe;--info:#137333;--info-soft:#e6f4ea}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Google Sans Flex","Google Sans",Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--text);background:#fff}
+main{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+h1{font-weight:500;color:var(--ink);font-size:30px;margin:0 0 4px}h2{font-weight:500;color:var(--ink);font-size:21px;margin:40px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--rule);position:relative}
+h2::after{content:"";position:absolute;left:0;bottom:-1px;width:56px;height:3px;background:linear-gradient(90deg,#4285f4 0 25%,#ea4335 25% 50%,#fbbc04 50% 75%,#34a853 75%)}
+.meta{color:var(--muted)}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+.tile{background:var(--tile);border-radius:16px;padding:14px 16px}.tile b{display:block;font-size:26px;font-weight:500;color:var(--primary)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:500;color:var(--muted);background:var(--surface);position:sticky;top:0}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+pre{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:12px;overflow:auto}
+.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12.5px;font-weight:500}
+.high{background:var(--high-soft);color:var(--high)}.medium{background:var(--medium-soft);color:var(--medium)}.low{background:var(--low-soft);color:var(--low)}.info{background:var(--info-soft);color:var(--info)}
+.flow{padding:10px 0;border-bottom:1px solid var(--rule)}.flow .hops{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.hop{background:var(--tile);border-radius:10px;padding:2px 8px}.arrow{color:var(--muted)}.deps{margin:6px 0 0 14px;color:var(--muted);font-size:13.5px}
+.ok{background:var(--info-soft);color:var(--info);padding:10px 14px;border-radius:12px}
+details summary{cursor:pointer;color:var(--primary)}
+</style>
+</head>
+<body><main>
+<h1>ArchAnalyser · {{.L.title}}</h1>
+<p class="meta">{{range .Scan.Accounts}}{{$.L.account}} {{.ID}}{{if .Alias}} ({{.Alias}}){{end}} · {{$.L.regions}} {{join .Regions ", "}} · {{end}}{{.L.duration}} {{.Duration}} · {{.Scan.FinishedAt.Format "2006-01-02 15:04 MST"}}</p>
+<div class="tiles">
+<div class="tile"><b>{{len .Scan.Nodes}}</b>{{.L.resources}}</div>
+<div class="tile"><b>{{len .Scan.Edges}}</b>{{.L.links}}</div>
+<div class="tile"><b>{{len .Scan.Flows}}</b>{{.L.flows}}</div>
+<div class="tile"><b>{{len .Scan.Findings}}</b>{{.L.findings}}</div>
+<div class="tile"><b>{{len .Missing}}</b>{{.L.permissions}}</div>
+</div>
+
+<h2>{{.L.programs}}</h2>
+<table><tr><th>{{.L.program}}</th><th>{{.L.env}}</th><th>{{.L.count}}</th></tr>
+{{range .Programs}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td><td>{{index . 2}}</td></tr>{{end}}</table>
+
+<h2>{{.L.flows}}</h2>
+{{range .Flows}}<div class="flow"><div class="hops">{{if .Program}}<span class="chip low">{{.Program}}{{if .Env}} · {{.Env}}{{end}}</span>{{end}}
+{{range $i, $h := .Hops}}{{if $i}}<span class="arrow">→</span>{{end}}<span class="hop">{{$h}}</span>{{end}}</div>
+{{if .Deps}}<div class="deps">{{$.L.reaches}} : {{join .Deps " · "}}</div>{{end}}</div>{{else}}<p>{{.L.none}}</p>{{end}}
+
+<h2>{{.L.findings}}</h2>
+<table><tr><th>{{.L.severity}}</th><th>{{.L.check}}</th><th>{{.L.resource}}</th><th>{{.L.detail}}</th></tr>
+{{range .Findings}}<tr><td><span class="chip {{.Severity}}">{{.Severity}}</span></td><td>{{.Check}}</td><td>{{index $.Names .Resource}}</td><td>{{.Detail}}</td></tr>{{end}}</table>
+
+<h2>{{.L.permissions}}</h2>
+{{if .Missing}}<table><tr><th>{{.L.action}}</th><th>{{.L.what}}</th><th>{{.L.regions}}</th><th>{{.L.covered}}</th></tr>
+{{range .Missing}}<tr><td><code>{{.Action}}</code></td><td>{{.Text}}</td><td>{{.Regions}}</td><td>{{.CoveredBy}}</td></tr>{{end}}</table>
+<p>{{.L.policy}}</p><pre>{{.Policy}}</pre>
+{{else}}<p class="ok">{{.L.allgood}}</p>{{end}}
+
+<h2>{{.L.types}}</h2>
+<table><tr><th>Type</th><th>{{.L.count}}</th></tr>{{range .Types}}<tr><td><code>{{index . 0}}</code></td><td>{{index . 1}}</td></tr>{{end}}</table>
+{{if .Scan.Errors}}<h2>{{.L.errors}}</h2><ul>{{range .Scan.Errors}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+</main></body></html>
