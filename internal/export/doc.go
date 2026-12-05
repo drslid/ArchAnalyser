@@ -69,7 +69,7 @@ func HTML(w io.Writer, s *graph.Scan, scope map[string]bool, m Meta) error {
 	}
 	if len(m.Diagram) > 0 {
 		// the PNG was decoded and checked by the caller: a data URL of it is inert
-		v.Diagram = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(m.Diagram))
+		v.Diagram = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(m.Diagram)) // nosemgrep: go.lang.security.audit.net.unescaped-data-in-url.unescaped-data-in-url -- base64 of a PNG the caller decoded
 	}
 	for _, name := range docTables {
 		if t := narrow(tables.Build(s, name, lang, scope)); len(t.Rows) > 0 {

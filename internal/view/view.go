@@ -548,12 +548,12 @@ func (ix *index) internetEdges(kept map[string]bool, edges []Edge) []Edge {
 			}
 		}
 		if !folded {
-			h := sha1.Sum([]byte(internetID + "\x00" + id + "\x00traffic"))
+			h := sha1.Sum([]byte(internetID + "\x00" + id + "\x00traffic")) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- a short stable identifier, not a security control
 			edges = append(edges, Edge{ID: hex.EncodeToString(h[:8]), Source: internetID, Target: id, Class: "traffic", Kind: "entry", Count: 1})
 		}
 	}
 	if grouped > 0 {
-		h := sha1.Sum([]byte(internetID + "\x00edge\x00traffic"))
+		h := sha1.Sum([]byte(internetID + "\x00edge\x00traffic")) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- a short stable identifier, not a security control
 		edges = append(edges, Edge{ID: hex.EncodeToString(h[:8]), Source: internetID, Target: "edge", Class: "traffic", Kind: "entry", Count: grouped})
 	}
 	return edges
@@ -830,7 +830,7 @@ func (ix *index) contract(kept, inScope map[string]bool, level int) []Edge {
 			}
 			return
 		}
-		h := sha1.Sum([]byte(key))
+		h := sha1.Sum([]byte(key)) // nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-sha1 -- a short stable identifier, not a security control
 		merged[key] = &Edge{ID: hex.EncodeToString(h[:8]), Source: src, Target: dst, Class: class, Kind: kind, Label: label, Via: via, Count: 1}
 	}
 

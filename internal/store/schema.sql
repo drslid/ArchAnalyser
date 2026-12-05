@@ -201,3 +201,6 @@ CREATE TABLE adrs (
   UNIQUE (project_id, number)
 );
 CREATE INDEX adrs_project ON adrs(project_id, number);
+
+-- migration 9
+ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;

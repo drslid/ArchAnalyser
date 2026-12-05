@@ -210,6 +210,17 @@ func (s *Store) LoginOK(id string) error {
 	return err
 }
 
+// UseTOTPStep records the 30-second period of an accepted code and tells whether it was still unused: a code
+// (or an older one) cannot be accepted twice.
+func (s *Store) UseTOTPStep(id string, step uint64) (bool, error) {
+	res, err := s.DB.Exec(`UPDATE users SET totp_last_step = ? WHERE id = ? AND totp_last_step < ?`, int64(step), id, int64(step))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // DeleteUser removes an account (sessions, keys and memberships cascade).
 func (s *Store) DeleteUser(id string) error {
 	_, err := s.DB.Exec(`DELETE FROM users WHERE id = ?`, id)

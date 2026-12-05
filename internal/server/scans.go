@@ -209,6 +209,10 @@ func safeFile(name string) string {
 	return out
 }
 
+// maxScanJSON bounds the decompressed size sent back: a stored scan is written by the server, so this only
+// guards against a corrupted or replaced file.
+const maxScanJSON = 4 << 30
+
 // handleScanJSON streams the raw scan document (gzip when accepted).
 func (s *Server) handleScanJSON(w http.ResponseWriter, r *http.Request, a *Auth) {
 	sc, p := s.scan(w, a, r.PathValue("id"), false)
@@ -241,7 +245,7 @@ func (s *Server) handleScanJSON(w http.ResponseWriter, r *http.Request, a *Auth)
 		serverError(w, err)
 		return
 	}
-	io.Copy(w, zr)
+	io.Copy(w, io.LimitReader(zr, maxScanJSON)) // nosemgrep: go.lang.security.decompression_bomb.potential-dos-via-decompression-bomb -- capped by maxScanJSON
 }
 
 func (s *Server) handleScanReport(w http.ResponseWriter, r *http.Request, a *Auth) {

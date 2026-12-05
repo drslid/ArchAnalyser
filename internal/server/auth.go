@@ -163,11 +163,11 @@ func (s *Server) audit(r *http.Request, a *Auth, action, target, detail string) 
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, token string, exp time.Time) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", Expires: exp, HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", Expires: exp, HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode}) // nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure -- Secure is set when the request is HTTPS (or comes through a trusted proxy); plain HTTP is only for localhost
 }
 
 func (s *Server) clearCookie(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode}) // nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure -- Secure is set when the request is HTTPS (or comes through a trusted proxy); plain HTTP is only for localhost
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.User, mfaOK bool) error {
@@ -251,8 +251,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "bad_credentials", "wrong e-mail or password")
 		return
 	}
-	s.Store.LoginOK(u.ID)
 	mfaOK := !u.TOTPEnabled && !s.mfaRequired(u.Role)
+	if mfaOK {
+		// with a second factor to come, the failure counter stays until that factor is accepted
+		s.Store.LoginOK(u.ID)
+	}
 	if err := s.startSession(w, r, u, mfaOK); err != nil {
 		serverError(w, err)
 		return
@@ -305,6 +308,13 @@ func (s *Server) handleMFA(w http.ResponseWriter, r *http.Request, a *Auth) {
 		writeError(w, http.StatusUnauthorized, "rate_limited", "too many attempts, sign in again")
 		return
 	}
+	if t, err := time.Parse(time.RFC3339, a.User.LockedUntil); err == nil && time.Now().Before(t) {
+		s.Store.DeleteSession(a.Token)
+		s.clearCookie(w, r)
+		s.audit(r, a, "auth.mfa.failed", "", "account locked: session closed")
+		writeError(w, http.StatusUnauthorized, "locked", "too many failed attempts: the account is locked for 15 minutes")
+		return
+	}
 	var in struct {
 		Code string `json:"code"`
 	}
@@ -312,8 +322,25 @@ func (s *Server) handleMFA(w http.ResponseWriter, r *http.Request, a *Auth) {
 		return
 	}
 	sec, err := s.Box.Open(a.User.TOTPSecret)
-	if err != nil || !a.User.TOTPEnabled || !totp.Verify(sec, in.Code, time.Now()) {
-		s.audit(r, a, "auth.mfa.failed", "", "")
+	step, valid := uint64(0), false
+	if err == nil && a.User.TOTPEnabled {
+		step, valid = totp.VerifyStep(sec, in.Code, time.Now())
+	}
+	fresh := false
+	if valid {
+		if fresh, err = s.Store.UseTOTPStep(a.User.ID, step); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
+	if !valid || !fresh {
+		// wrong codes count against the account, like wrong passwords: signing in again does not give new guesses
+		s.Store.LoginFailed(a.User.ID, 5, 15*time.Minute)
+		detail := ""
+		if valid {
+			detail = "code already used"
+		}
+		s.audit(r, a, "auth.mfa.failed", "", detail)
 		writeError(w, http.StatusUnauthorized, "bad_code", "invalid code")
 		return
 	}
@@ -321,6 +348,7 @@ func (s *Server) handleMFA(w http.ResponseWriter, r *http.Request, a *Auth) {
 		serverError(w, err)
 		return
 	}
+	s.Store.LoginOK(a.User.ID)
 	s.audit(r, a, "auth.login", "", "with MFA")
 	writeJSON(w, http.StatusOK, map[string]string{"stage": "ok"})
 }
@@ -393,6 +421,7 @@ func (s *Server) handleEnrollConfirm(w http.ResponseWriter, r *http.Request, a *
 	}
 	if a.Session != nil && !a.Session.MFAOK {
 		s.Store.SessionMFAOK(a.Token)
+		s.Store.LoginOK(a.User.ID)
 		s.audit(r, a, "auth.login", "", "with MFA enrolment")
 	}
 	s.audit(r, a, "user.mfa.enabled", a.User.Email, "")

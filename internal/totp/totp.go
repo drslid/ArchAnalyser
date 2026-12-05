@@ -53,15 +53,22 @@ func Code(secret string, t time.Time) (string, error) { return code(secret, uint
 
 // Verify accepts the code of the current period and of the adjacent ones (clock drift).
 func Verify(secret, input string, now time.Time) bool {
+	_, ok := VerifyStep(secret, input, now)
+	return ok
+}
+
+// VerifyStep is Verify that also returns the 30-second period the code belongs to, so that a caller can
+// refuse a code already used (replay).
+func VerifyStep(secret, input string, now time.Time) (uint64, bool) {
 	input = strings.ReplaceAll(strings.TrimSpace(input), " ", "")
 	if len(input) != 6 {
-		return false
+		return 0, false
 	}
 	counter := uint64(now.Unix() / 30)
 	for _, c := range []uint64{counter - 1, counter, counter + 1} {
 		if want, err := code(secret, c); err == nil && subtle.ConstantTimeCompare([]byte(want), []byte(input)) == 1 {
-			return true
+			return c, true
 		}
 	}
-	return false
+	return 0, false
 }

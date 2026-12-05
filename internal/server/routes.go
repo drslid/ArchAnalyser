@@ -165,7 +165,7 @@ func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(noUI))
 		return
 	}
-	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/") // nosemgrep: go.lang.security.filepath-clean-misuse.filepath-clean-misuse -- slash-rooted URL path cleaned with path.Clean and read from an io/fs.FS, which refuses ".."
 	if p != "" && p != "index.html" {
 		if f, err := fs.Stat(s.UI, p); err == nil && !f.IsDir() {
 			if strings.HasPrefix(p, "assets/") {
