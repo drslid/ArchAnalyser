@@ -6,6 +6,7 @@
 // SITE_BASE: base path the site is served from (default /ArchAnalyser/, the project page of the repository).
 // SITE_OUT:  output directory (default ../site, git-ignored).
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
@@ -25,7 +26,7 @@ const INSTALL = "curl -fsSL https://raw.githubusercontent.com/drslid/ArchAnalyse
 
 // Navigation order: [file name without .md, label in the sidebar].
 const NAV = [
-  { group: "Get started", pages: [["index", "Overview"], ["installation", "Installation"], ["first-sign-in", "First sign-in"]] },
+  { group: "Get started", pages: [["index", "Overview"], ["tour", "Tour"], ["installation", "Installation"], ["first-sign-in", "First sign-in"]] },
   {
     group: "Use",
     pages: [
@@ -76,9 +77,26 @@ function rewriteHref(href, from) {
   return { href, external: false };
 }
 
+// Width and height of a PNG or WebP file, read from its header, so the browser reserves the space before the image loads.
+function imageSize(file) {
+  const b = readFileSync(file);
+  if (b.length > 30 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") {
+    const kind = b.toString("ascii", 12, 16);
+    if (kind === "VP8 ") return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+    if (kind === "VP8L") {
+      const v = b.readUInt32LE(21);
+      return { width: (v & 0x3fff) + 1, height: ((v >> 14) & 0x3fff) + 1 };
+    }
+    if (kind === "VP8X") return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
+  }
+  if (b.length > 24 && b.toString("latin1", 1, 4) === "PNG") return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  return null;
+}
+
 function render(src, from) {
   const ids = new Set();
   const links = [];
+  let images = 0;
   const md = new Marked({ gfm: true });
   md.use({
     renderer: {
@@ -97,7 +115,16 @@ function render(src, from) {
       },
       image({ href, title, text }) {
         const r = rewriteHref(href, from);
-        return `<img src="${esc(r.href)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""} loading="lazy">`;
+        let size = null;
+        if (!r.external && href.startsWith("assets/")) {
+          const file = path.join(docsDir, href);
+          if (!existsSync(file)) errors.push(`${from}: image "${href}" does not exist`);
+          else size = imageSize(file);
+        }
+        // the first image of a page loads at once, the others when they get near the viewport
+        const loading = images++ === 0 ? "" : ' loading="lazy"';
+        const dims = size ? ` width="${size.width}" height="${size.height}"` : "";
+        return `<img src="${esc(r.href)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ""}${dims}${loading} decoding="async">`;
       },
       code({ text, lang }) {
         const cls = lang ? ` class="language-${esc(lang.split(/\s/)[0])}"` : "";

@@ -77,6 +77,45 @@ go build -o archanalyser ./cmd/archanalyser
 
 The output folder contains account numbers, IP addresses and network rules: keep it private.
 
+## Screenshots
+
+The screenshots show a demo instance with invented data (the fictional company Acme Cloud); no real account was scanned.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/02-dashboard.webp"><img src="docs/assets/screenshots/02-dashboard.webp" alt="The home page: latest scans, findings by severity and favourite projects" width="100%"></a>
+      <br><sub><b>Home.</b> The latest scans and the findings by severity.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/04-explorer-diagram.webp"><img src="docs/assets/screenshots/04-explorer-diagram.webp" alt="The explorer drawing a program with a service selected and its details panel" width="100%"></a>
+      <br><sub><b>Explorer.</b> A program drawn as an AWS diagram, with the details of the selected service.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/09-compliance.webp"><img src="docs/assets/screenshots/09-compliance.webp" alt="The compliance tab with CIS controls failed and passed" width="100%"></a>
+      <br><sub><b>Compliance.</b> CIS, ISO 27001 and DORA controls a scan can check, with the findings as evidence.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/12-architecture-c4.webp"><img src="docs/assets/screenshots/12-architecture-c4.webp" alt="A C4 containers diagram generated from a scan" width="100%"></a>
+      <br><sub><b>Architecture.</b> C4 container view generated from the scan.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/14-accounts-map.webp"><img src="docs/assets/screenshots/14-accounts-map.webp" alt="The accounts map with three AWS accounts and the links between them" width="100%"></a>
+      <br><sub><b>Accounts map.</b> The AWS accounts of a space and the links between them.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/screenshots/17-dark.webp"><img src="docs/assets/screenshots/17-dark.webp" alt="The explorer diagram in the dark theme" width="100%"></a>
+      <br><sub><b>Dark theme.</b> The explorer in the dark theme.</sub>
+    </td>
+  </tr>
+</table>
+
+More screens (network path, flow matrix, recommendations, IaC, resilience, decisions, compare, exports, mobile) are in the [tour of the interface](https://drslid.github.io/ArchAnalyser/tour.html).
+
 ## What it does
 
 - **Scans read-only.** Inventories compute, network, load balancers, DNS, CloudFront, data stores, security groups, IAM roles and more, in every region you choose, and rebuilds typed links and end-to-end flows (DNS name → CloudFront → load balancer → listener rule → target group → service → database, bucket, secrets).
@@ -106,6 +145,7 @@ The full documentation is published at **[drslid.github.io/ArchAnalyser](https:/
 | Page | What it covers |
 |---|---|
 | [Overview](https://drslid.github.io/ArchAnalyser/index.html) | What ArchAnalyser is and a five-minute start |
+| [Tour](https://drslid.github.io/ArchAnalyser/tour.html) | The interface in screenshots |
 | [Installation](https://drslid.github.io/ArchAnalyser/installation.html) | Docker, Compose, binary, AWS ECS Fargate, TLS, updates, backup |
 | [First sign-in](https://drslid.github.io/ArchAnalyser/first-sign-in.html) | Setup code, administrator, two-step verification, first project |
 | [Connect an AWS account](https://drslid.github.io/ArchAnalyser/connect-aws.html) | Role with External ID, keys, profile, Organizations, permissions |

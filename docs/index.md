@@ -40,6 +40,7 @@ Prefer the terminal? `archanalyser scan --profile my-profile` produces the repor
 
 | I want to… | Read |
 |---|---|
+| See the interface first | [A tour of the interface](tour.md) |
 | Install or update ArchAnalyser | [Installation](installation.md) |
 | Sign in for the first time | [First sign-in](first-sign-in.md) |
 | Give ArchAnalyser access to AWS | [Connect an AWS account](connect-aws.md) |

@@ -2,6 +2,10 @@
 
 The explorer draws a finished scan as an AWS architecture diagram (official AWS icons, automatic layout) and gives tables, recommendations and more around it. Open it from a project with **Explore**; if the project has several scans, choose the scan to explore.
 
+![The explorer draws a program as an AWS diagram, with a service selected and its details panel open.](assets/screenshots/04-explorer-diagram.webp)
+
+*The `shop` program at the *Services and network* level, with the `shop-api` service selected.*
+
 ## Scopes
 
 A **scope** chooses what is drawn and what every table, export and comparison covers:
@@ -64,6 +68,10 @@ From the details panel of a resource in a VPC, pick another resource and a port 
 
 The rule or route that decides is shown at each step. Transit gateway route tables are not read: a transit gateway step only says both VPCs are attached.
 
+![A network path check blocked at the inbound security group of the destination.](assets/screenshots/05-network-path.webp)
+
+*A connection from `shop-web` to the database on port 5432: the outbound security group and both network ACLs allow it, the inbound security group of the database does not.*
+
 ## Tables
 
 The **Tables** tab shows, for the scope, with a filter and a **CSV** download on each:
@@ -79,7 +87,15 @@ The **Tables** tab shows, for the scope, with a filter and a **CSV** download on
 - findings;
 - missing permissions.
 
+![The flow matrix table.](assets/screenshots/06-tables-flow-matrix.webp)
+
+*The flow matrix.*
+
 The **Security groups** tab shows the inbound matrix: who may reach which group, on which ports.
+
+![The inbound security group matrix.](assets/screenshots/07-security-groups.webp)
+
+*Ports open to the Internet are in red.*
 
 ## Recommendations
 
@@ -89,9 +105,17 @@ For the scope, the **Recommendations** tab helps improve tracking and maintenanc
 - **Naming inconsistencies**: one environment written several ways (`prod` and `prd`), environment tags that contradict names.
 - **Findings** grouped by check, most severe first, with what to do.
 
+![The recommendations tab with the tag coverage and the tags to add.](assets/screenshots/08-recommendations.webp)
+
+*Tag coverage and the tags to add.*
+
 ## Compliance
 
 The **Compliance** tab lists, for a scope, the controls of three frameworks that a read-only scan can check, as *failed*, *passed* or *not applicable*, with the findings as evidence. It can be exported as CSV.
+
+![The compliance tab with CIS controls failed and passed, and the finding of one control.](assets/screenshots/09-compliance.webp)
+
+*The CIS controls of an account: the open control shows its finding.*
 
 | Framework | Version | Controls checked by the scan (examples) |
 |---|---|---|
@@ -105,13 +129,25 @@ This is **not** a compliance assessment. Only controls that can be judged from A
 
 The **IaC** tab shows, for the resources of a scope that can carry tags, the tool their tags point to: CloudFormation (with the stack name), CDK, Terraform / OpenTofu / Terragrunt, Pulumi, Serverless / SAM / SST, or another tool. It gives the share per source, program and environment, and a CSV export. A resource without a marker is listed as *No IaC marker*, never as hand-made: Terraform without default tags leaves no trace. A resource whose tags were not read is *unknown*. Resources created by AWS itself (default VPC, service-linked roles, service log groups…) are left out.
 
+![The IaC tab with the share of resources per tool.](assets/screenshots/10-iac.webp)
+
+*CloudFormation, Terraform and resources with no marker, by program and environment.*
+
 ## Resilience
 
 The **Resilience** tab covers databases, load balancers, ECS services, Auto Scaling groups, instances, VPC functions, EFS and ElastiCache. For each component it says whether it survives the loss of a zone (*redundant*, *single point of failure* or *not enough data*), with its availability zones, backup retention days, Multi-AZ and replicas, a summary per program and environment, the flows that go through a single point of failure and a CSV export. It does not show recovery time or recovery point objectives (RTO, RPO): an AWS account does not hold them.
 
+![The resilience tab with the single points of failure.](assets/screenshots/11-resilience.webp)
+
+*Single points of failure and redundant components.*
+
 ## Accounts map
 
 The **Accounts map** tab of a space draws every AWS account of the space, from the latest scan of each project, with the links between them. A scan sees a single account: a link means that a resource of the scanned account refers to a resource of another account (traffic, access, events or configuration, with the number of relations behind it). An account that no project of the space scans is shown as *outside the space*, and only what the scanned side reveals is known about it. Select an account to see its projects, its inbound and outbound links and example relations; the list view is the default on small screens and the links can be downloaded as CSV. Role trust policies are not read, so "who may assume my role" is not shown.
+
+![The accounts map with three accounts and one selected.](assets/screenshots/14-accounts-map.webp)
+
+*Three accounts and the links between them; the selected account lists its projects and links.*
 
 ## Architecture: C4 views and decisions
 
@@ -119,7 +155,15 @@ The **Architecture** tab has two parts.
 
 **C4 views** are generated from the scan, for a program or any scope: level 1 (*system context*: the scope as one system, the Internet users, other programs and accounts, the AWS-managed services it uses) and level 2 (*containers*: entry points, compute, data stores, messaging, identity and secrets, with the relations found by following traffic, security group reach, IAM access and events through the network plumbing). Names, technologies and relations come from the resources and their links; nothing is invented, and level 3 (components) is not drawn because AWS metadata does not describe the code inside a container. Copy or download the Mermaid C4 text.
 
+![The C4 containers diagram of a program.](assets/screenshots/12-architecture-c4.webp)
+
+*The C4 containers view of the `shop` program.*
+
 **Decisions** are architecture decision records written by architects and administrators of the space: title, status (proposed, accepted, rejected, deprecated, superseded), date, context, decision, consequences, and the resources they concern. They belong to the project, appear in the resource details panel, are audited, and download as one Markdown file. Readers can read them.
+
+![Architecture decision records with their status.](assets/screenshots/13-decisions.webp)
+
+*Decision records: one superseded, others accepted or proposed.*
 
 ## Compare
 
@@ -127,6 +171,10 @@ The **Compare** tab shows:
 
 - what changed **since an earlier scan** of the project: resources added, removed or changed (settings and links), new and resolved findings. Runtime state (task counts, target health, sizes) is ignored;
 - how **two environments of a program** differ (INT and PROD, for example): resources are matched by type and by name without the environment word, identifiers are ignored, so what remains is what really differs.
+
+![The compare tab with the resources added, removed and changed since an earlier scan.](assets/screenshots/15-compare.webp)
+
+*A comparison with an earlier scan.*
 
 ## Assistant
 

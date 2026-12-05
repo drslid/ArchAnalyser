@@ -24,6 +24,10 @@ Without the installer, the first start of `archanalyser serve` also writes the c
 
 ## 2. Create the administrator
 
+![The first-run page asks for the setup code.](assets/screenshots/01-setup.webp)
+
+*The page that opens on a new instance.*
+
 1. Open the address the installer printed (by default `http://localhost:8080`).
 2. Enter the setup code.
 3. Fill in the organisation name, your name, your e-mail and a password. The password must have at least 12 characters by default (an administrator can change the minimum, between 8 and 128, in **Configuration → Security**) and must not contain your e-mail.
@@ -52,6 +56,10 @@ To get your first diagram:
 3. Create a **project** on that connection. Leave the scope on *Whole account*: after the first scan you can narrow it to a program, an entry point or a VPC.
 4. Click **Run a scan**. The scan queues, then reads the resources and analyses flows and programs. If you ticked **E-mail me when my scans finish** in your profile (and SMTP is configured), you get an e-mail when it ends.
 5. Open the result: the [explorer](using-the-explorer.md) draws it.
+
+![The home page shows the latest scans, the findings by severity and the favourite projects.](assets/screenshots/02-dashboard.webp)
+
+*Home, once projects have been scanned.*
 
 After a scan, the project page also invites you to check how resources are grouped into programs and environments: see [Classification](classification.md).
 

@@ -2,6 +2,10 @@
 
 Every export covers the **scope on screen** in the explorer (the whole account, a program and environment, an entry point, VPCs, a tag or keywords). Open the **Export and share** menu.
 
+![The Export and share menu of the explorer.](assets/screenshots/16-export-menu.webp)
+
+*The **Export and share** menu.*
+
 | Export | Format | Notes |
 |---|---|---|
 | Excel workbook | `.xlsx` | Summary, one sheet per table, security group matrix |
